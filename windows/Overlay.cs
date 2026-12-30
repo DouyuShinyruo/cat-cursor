@@ -74,6 +74,20 @@ sealed class Overlay
 
     static bool Down(int key) => (Native.GetAsyncKeyState(key) & 0x8000) != 0;
 
+    /// True when the cursor is within `gap` pixels of that edge of the monitor it is on (0 left, 1 top, 2 right, 3 bottom).
+    static bool NearEdge(Native.POINT at, int edge, int gap)
+    {
+        var m = new Native.MONITORINFO { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MONITORINFO)) };
+        if (!Native.GetMonitorInfo(Native.MonitorFromPoint(at, 2), ref m)) return false;
+        switch (edge)
+        {
+            case 0: return at.x - m.all.l < gap;
+            case 1: return at.y - m.all.t < gap;
+            case 2: return m.all.r - at.x <= gap;
+            default: return m.all.b - at.y <= gap;
+        }
+    }
+
     void Loop()
     {
         Native.timeBeginPeriod(1);
@@ -83,7 +97,7 @@ sealed class Overlay
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y); win.Show(true);
-            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
+            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = ""; int autoHideEdge = -1;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
@@ -100,6 +114,17 @@ sealed class Overlay
                     double s2 = Native.Scale(at); if (s2 != S) { follower.jump(new P2(follower.pos.x * S / s2, follower.pos.y * S / s2)); S = s2; }     // moved to a screen with another zoom level
                     var v = SystemVolume.Read(); if (v is float a && volume is float b && Math.Abs(a - b) > 0.004f) said = a; volume = v;
                     busy = known && (ci.cursor == SystemPointer.Starting || ci.cursor == SystemPointer.Wait);
+                    // An auto-hidden taskbar pops out over the edge of the screen; the cat has to get out of its way there.
+                    autoHideEdge = -1;
+                    if (script == null)
+                    {
+                        var abd = new Native.APPBARDATA { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.APPBARDATA)) };
+                        if (((uint)Native.SHAppBarMessage(0x4, ref abd) & 1) != 0)      // ABM_GETSTATE, ABS_AUTOHIDE
+                        {
+                            abd = new Native.APPBARDATA { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.APPBARDATA)) };
+                            if (Native.SHAppBarMessage(0x5, ref abd) != UIntPtr.Zero) autoHideEdge = (int)abd.edge;      // ABM_GETTASKBARPOS
+                        }
+                    }
                     var gt = new Native.GUITHREAD { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.GUITHREAD)) };
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
                     away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
@@ -130,6 +155,7 @@ sealed class Overlay
                 if (raise > 2) raise = 0;
 
                 fade += ((typing || away ? 0 : 1) - fade) * (1 - Math.Exp(-10 * dt));
+                if (autoHideEdge >= 0 && NearEdge(at, autoHideEdge, 8)) fade = 0;     // at once: the taskbar needs that strip to itself
                 double z = S * k * follower.shrink, x0 = follower.pos.x * S - Rig.OriginX * z, y0 = -follower.pos.y * S + Rig.OriginY * z;
                 int left = (int)Math.Floor(x0), bottom = (int)Math.Ceiling(y0), w = (int)Math.Ceiling(Rig.CanvasW * z) + 1, h = (int)Math.Ceiling(Rig.CanvasH * z) + 1;
                 if (fade > 0.01 || script != null)
