@@ -18,7 +18,7 @@ enum Animal: String, Codable, CaseIterable, Identifiable {
 }
 
 enum Pattern: Int, Codable, CaseIterable, Identifiable {
-    case solid, tabby, tuxedo, patches, points, spots, suit, hood
+    case solid, tabby, tuxedo, patches, points, spots, suit, hood, tabbyWhite = 8    // 8, so it stays clear of the hero suits
     var id: Int { rawValue }
     var label: String { L("pattern.\(self)") }
 }
@@ -66,6 +66,7 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "calico", name: "Calico", pattern: .patches, fur: "FBF5EA", fur2: "E58A3A", eye: "5B9E6B", pupil: "171310", pupilSize: 0.74, outline: "C9BBA6", inner: "F2B6AC", nose: true),
         Style(id: "siamese", name: "Siamese", pattern: .points, fur: "EFE2CC", fur2: "4A382F", eye: "6FB6E8", pupil: "14202B", pupilSize: 0.62, inner: "6B5145", nose: false),
         Style(id: "smoke", name: "Smoke", pattern: .tabby, fur: "8E97A3", fur2: "59626F", eye: "F2D24B", pupil: "15181C", pupilSize: 0.66, inner: "C8A3A6", nose: true, accessory: .collar, chub: 1.1),
+        Style(id: "cheese", name: "Cheese", pattern: .tabbyWhite, fur: "B9BEC4", fur2: "484D54", eye: "C9CD6F", pupil: "121212", pupilSize: 0.72, eyeSize: 1.08, outline: "D8DBDF", inner: "F2C2C4", nose: true, chub: 1.08, head: 1.05, fluff: 1.15),
         Style(id: "fox", name: "Fox", animal: .fox, pattern: .tuxedo, fur: "E2642B", fur2: "FFF6EA", eye: "2A1712", pupil: "1A0E0A", pupilSize: 0.9, eyeSize: 0.85, inner: "3A2019", nose: true, ears: 1.05, tail: 1.05, fluff: 2.6, word: "YIP!"),
         Style(id: "bunny", name: "Bunny", animal: .bunny, pattern: .solid, fur: "FFF9F3", fur2: "F3DCD3", eye: "3A2B2B", pupil: "241919", pupilSize: 0.9, outline: "D9C6BF", inner: "F6B8BE", nose: true, accent: "F08CA0", word: "SQUEAK!"),
         Style(id: "bear", name: "Bear", animal: .bear, pattern: .solid, fur: "8A5A3A", fur2: "D9B48C", eye: "20130C", pupil: "160C07", pupilSize: 0.9, eyeSize: 0.8, inner: "D9B48C", nose: true, chub: 1.18, word: "ROAR!"),

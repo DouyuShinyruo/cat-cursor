@@ -56,7 +56,7 @@ float4 shade(float2 at) {
     float f = dot(hv, vF), l = dot(hv, vL), uu = dot(hv, vU);
     bool isHead = part == 2 || part == 12;
 
-    float3 col = u.fur.rgb; float m = 0;
+    float3 col = u.fur.rgb; float m = 0, wm = 0, lm = 0;
     if (part <= 9 || part == 12) {
         if (pat == 1) {
             float wv = .04 * sin(dorsal * 5);
@@ -95,8 +95,31 @@ float4 shade(float2 at) {
             m = r > .3 ? 1 - smoothstep(.2, .28, length(o - (r - .5) * .3)) : 0;
             if (part == 2 && f > .3 && uu < .25) m = 0;
             if (part == 7) m = 0;
+        } else if (pat == 8) {                                                 // tabby stripes, then white bib, blaze and socks over them
+            float wv = .04 * sin(dorsal * 5);
+            if (part == 0 || part == 1) { float b = abs(frac((T + (part == 1 ? .1 : 0.0) + wv) * 3.4) - .5) * 2; m = smoothstep(0.0, .12, b - lerp(1.02, .68, clamp(dorsal * .75 + .55, 0.0, 1.0))); }
+            else if (part == 9) { float b = abs(frac(T * 5.5) - .5) * 2; m = max(smoothstep(.0, .15, b - .5), step(.92, T)); }
+            else if (part >= 3 && part <= 6) { float b = abs(frac(T * 4 + .2) - .5) * 2; m = smoothstep(.0, .15, b - .72) * step(.2, T); }
+            else if (part == 2 && hh > 0) {
+                [unroll] for (int k = -1; k <= 1; k++) { float len = k == 0 ? .30 : .42; m = max(m, (1 - smoothstep(.03, .065, abs(l - k * .2))) * smoothstep(len, len + .08, uu)); }
+                if (abs(l) > .74) m = max(m, 1 - smoothstep(.03, .06, min(abs(uu - .02), abs(uu + .16))));
+            }
+            if (part == 0) wm = smoothstep(.0, .10, -dorsal - .22 + .26 * T);                // white belly, a little higher at the chest
+            if (part == 0) { float fw = dot(nrm, normalize(w.b.xyz - w.a.xyz));            // the front of the chest under the throat
+                wm = max(wm, smoothstep(.0, .10, fw) * smoothstep(.70, .85, T) * (1.0 - smoothstep(.42, .58, dorsal))); }
+            if (part == 1) wm = smoothstep(.0, .15, .73 - 1.8 * T - dorsal);                // wraps the base of the neck, throat only near the head, never the nape
+            if (part == 7) wm = 1;
+            if (part == 4 || part == 6) wm = smoothstep(.72, .76, T);
+            if (part == 2 && hh > 0 && f > 0) {
+                wm = max(smoothstep(.0, .06, 1.0 - length(float2(l / .95, (uu + .55) / .62))), smoothstep(0.0, .03, .16 - abs(l) - max(0.0, uu) * .17) * step(uu, .85) * step(-.5, uu));
+                wm = max(wm, smoothstep(.0, .10, -uu - .38));                   // the whole underside of the jaw is white too
+                float er = length(float2(abs(l) - .43, uu - .03)) / (.245 * u.p2.w);
+                lm = 1 - smoothstep(1.06, 1.24, er);
+            }
+            if (part == 12) wm = step(dorsal, .25);
         }
         col = lerp(col, u.fur2.rgb, clamp(m, 0.0, 1.0));
+        if (pat == 8) { col = lerp(col, float3(.985, .98, .96), clamp(wm, 0.0, 1.0)); col = lerp(col, u.fur2.rgb, clamp(lm, 0.0, 1.0)); }
         if (u.p3.z == 1 && part == 7) col = u.inner.rgb;                       // fox socks
         if (u.p3.z == 3 && part == 12) col = u.fur2.rgb;                       // bear muzzle
         if (part == 8 && u.p3.z != 4) {                                        // inside of the ear
@@ -111,7 +134,11 @@ float4 shade(float2 at) {
     col *= lerp(float3(.945, .925, .90), ((float3)(1)), smoothstep(-3.0, -.6, (p.y - u.headC.y) / u.headC.w));
 
     // Soft crease where the head or a leg overlaps the body
-    if (!isHead && part != 8 && part < 10 && headZ > best && dh > 0) col = lerp(col, u.lineC.rgb, cover(abs(dh - .5) - .3, aa) * .85 * smoothstep(.12, .4, vF.z) * smoothstep(-.35, .75, dot(normalize(p - u.headC.xy), normalize(float2(-vF.x, -.45)))));
+    if (!isHead && part != 8 && part < 10 && headZ > best && dh > 0) {
+        float cr = cover(abs(dh - .5) - .3, aa) * .85 * smoothstep(.12, .4, vF.z) * smoothstep(-.35, .75, dot(normalize(p - u.headC.xy), normalize(float2(-vF.x, -.45))));
+        if (pat == 8 && part < 2) cr *= 1.0 - .75 * wm;                    // barely a shadow on the white bib under the chin
+        col = lerp(col, u.lineC.rgb, cr);
+    }
     if (part < 8 && !isHead && legZ + 2 > best && dl < 2) col = lerp(col, u.lineC.rgb, cover(abs(dl - .4) - .25, aa) * .55);
 
     // Face
