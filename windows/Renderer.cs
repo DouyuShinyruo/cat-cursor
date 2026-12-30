@@ -21,6 +21,15 @@ sealed class Surface : IDisposable
         old = Native.SelectObject(dc, dib); bmp = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, bits);
     }
     public unsafe void Clear() { var p = (uint*)bits; for (int i = 0; i < w * h; i++) p[i] = 0; }
+    /// Scales the premultiplied BGRA pixels, so the layered window never needs a SourceConstantAlpha below 255:
+    /// Windows 11 draws (0, 0, 0, 0) pixels as an opaque black square when both are combined.
+    public unsafe void Fade(double k)
+    {
+        int a = (int)Math.Round(255 * Math.Max(0, Math.Min(1, k)));
+        if (a >= 255) return;
+        var p = (byte*)bits;
+        for (int i = 0; i < w * h * 4; i++) p[i] = (byte)((p[i] * a + 127) / 255);
+    }
     public void Dispose() { bmp.Dispose(); Native.SelectObject(dc, old); Native.DeleteObject(dib); Native.DeleteDC(dc); }
 }
 

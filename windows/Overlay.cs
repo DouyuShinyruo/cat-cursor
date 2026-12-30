@@ -11,14 +11,16 @@ class Layer : NativeWindow, IDisposable
     Surface s;
     public Layer(bool clickable) => CreateHandle(new CreateParams { Caption = "Cat Cursor layer", Style = unchecked((int)0x80000000), ExStyle = 0x80000 | 0x8 | 0x80 | 0x08000000 | (clickable ? 0 : 0x20) });
     public Surface Canvas(int w, int h) { if (s == null || s.w != w || s.h != h) { s?.Dispose(); s = new Surface(w, h); } return s; }
-    public void Present(int x, int y, double alpha)
+    public void Present(int x, int y)
     {
         var at = new Native.POINT { x = x, y = y }; var zero = new Native.POINT(); var size = new Native.SIZE { w = s.w, h = s.h };
-        var b = new Native.BLEND { alpha = (byte)Math.Round(255 * Math.Max(0, Math.Min(1, alpha))), format = 1 };
+        // SourceConstantAlpha stays 255: Windows 11 turns transparent pixels into an opaque black square when it is lower.
+        // Fading is done on the premultiplied pixels instead (Surface.Fade).
+        var b = new Native.BLEND { alpha = 255, format = 1 };
         Native.UpdateLayeredWindow(Handle, IntPtr.Zero, ref at, ref size, s.dc, ref zero, 0, ref b, 2);
     }
     public void Show(bool on) => Native.ShowWindow(Handle, on ? 8 : 0);
-    public void Raise() => Native.SetWindowPos(Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x413);        // other always-on-top windows may have covered us
+    public void Raise() => Native.SetWindowPos(Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x013);        // other always-on-top windows may have covered us
     public void Dispose() { DestroyHandle(); s?.Dispose(); s = null; }
 }
 
@@ -75,15 +77,17 @@ sealed class Overlay
     void Loop()
     {
         Native.timeBeginPeriod(1);
+        if (model.Current.animal != Animal.picture) _ = Renderer.Shared;     // compiling the shaders takes seconds the first time: do it before there is a window that cannot answer meanwhile
         using (var win = new Layer(false)) using (var ears = new Ears())
         {
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
-            follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
+            follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y); win.Show(true);
             float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
+                Native.MsgWaitForMultipleObjectsEx(0, IntPtr.Zero, 0, 0x4FF, 4);     // does not wait. PeekMessage alone is not enough: with no messages for 5 s, Windows takes the window for hung and draws a copy of the cat on a black box
                 while (Native.PeekMessage(out var msg, IntPtr.Zero, 0, 0, 1)) { Native.TranslateMessage(ref msg); Native.DispatchMessage(ref msg); }
                 while (todo.TryDequeue(out var job)) job();
                 double now = clock.Elapsed.TotalSeconds, dt = Math.Max(0.001, Math.Min(0.05, now - before)); before = now; slow += dt; raise += dt;
@@ -100,7 +104,7 @@ sealed class Overlay
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
                     away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
                     var hears = script == null ? hearing() : Hearing.all; deaf = hears != Hearing.all; away |= hears == Hearing.elsewhere;
-                    if (!away) win.Raise();     // the taskbar comes forward whenever it is used
+                    if (!away && !deaf) win.Raise();     // the taskbar comes forward whenever it is used; elevated windows are left alone
                 }
                 // Something was typed if Windows saw input and the mouse did nothing. No key is ever read.
                 // Windows hides clicks in administrator programs from us, so there the guess would be wrong.
@@ -131,9 +135,9 @@ sealed class Overlay
                 if (fade > 0.01 || script != null)
                 {
                     var c = win.Canvas(w, h); Still.Live(c, follower.anim, model.Current, (float)z, (float)((left - x0) / z), (float)((y0 - bottom) / z));
-                    win.Present(left, bottom - h, fade * model.set.opacity); watch?.Invoke(scripted, c, follower);
+                    c.Fade(fade * model.set.opacity); win.Present(left, bottom - h); watch?.Invoke(scripted, c, follower);
                 }
-                else win.Present(left, bottom - h, 0);
+                else { var c = win.Canvas(8, 8); c.Clear(); win.Present(left, bottom - h); }     // a cleared square, not a faded-out one: it must be fully transparent
                 yarn.Step(dt, at, m.left, S); HasYarn = yarn.Present;
 
                 // Napping costs next to nothing: drop the frame rate when little is happening.
@@ -210,6 +214,6 @@ sealed class Yarn
                 g.Restore(st);
             }
         }
-        win.Present((int)(x - n / 2.0), (int)(y - n / 2.0), 1);
+        win.Present((int)(x - n / 2.0), (int)(y - n / 2.0));
     }
 }
