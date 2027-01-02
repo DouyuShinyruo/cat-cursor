@@ -53,5 +53,6 @@ jobs:
           $body = "Windows build. Extract the zip and run `"Cat Cursor.exe`"; the README inside explains the rest.`n`n" + $notes
           Set-Content -Path ../notes.md -Value $body -Encoding utf8
           # A tag with -rc in it (v1.4.3-cheese-rc.1) is a pre-release: it does not become "Latest".
-          $pre = if ($tag -match '-rc') { @('--prerelease') } else { @('--latest') }
-          gh release create $tag ../Cat-Cursor-Windows-Cheese.zip --title $tag --verify-tag --notes-file ../notes.md @pre
+          # A plain string, not an array to splat: PowerShell splats a string character by character.
+          $flag = if ($tag -match '-rc') { '--prerelease' } else { '--latest' }
+          gh release create $tag ../Cat-Cursor-Windows-Cheese.zip --title $tag --verify-tag --notes-file ../notes.md $flag
