@@ -25,8 +25,8 @@ final class Model: ObservableObject {
     private var saving: DispatchWorkItem?
 
     init() {
-        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5])
-        selected = d.string(forKey: "selected") ?? "midnight"; enabled = d.bool(forKey: "enabled")
+        d.register(defaults: ["selected": "cheese", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5])
+        selected = d.string(forKey: "selected") ?? "cheese"; enabled = d.bool(forKey: "enabled")
         size = d.double(forKey: "size"); opacity = d.double(forKey: "opacity")
         hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
         sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume")
@@ -38,7 +38,7 @@ final class Model: ObservableObject {
         }
     }
     var all: [Style] { Style.builtins + custom }
-    var current: Style { custom.first { $0.id == selected } ?? Style.builtins.first { $0.id == selected } ?? Style.builtins[0] }
+    var current: Style { custom.first { $0.id == selected } ?? Style.builtins.first { $0.id == selected } ?? Style.defaultStyle }
 
     /// Changing a built-in style makes a copy first, so the originals always stay.
     func edit(_ change: (inout Style) -> Void) {
@@ -54,7 +54,7 @@ final class Model: ObservableObject {
         let around = L("edit.copyName").components(separatedBy: "{name}"), a = around.first ?? "", b = around.last ?? ""
         return !(a + b).isEmpty && n.hasPrefix(a) && n.hasSuffix(b) && n.count > a.count + b.count ? n : L("edit.copyName", ["name": n])
     }
-    func remove(_ s: Style) { custom.removeAll { $0.id == s.id }; if selected == s.id { selected = "midnight" } }
+    func remove(_ s: Style) { custom.removeAll { $0.id == s.id }; if selected == s.id { selected = Style.defaultStyle.id } }
 
     func choosePicture() {
         let p = NSOpenPanel(); p.allowedContentTypes = [.png, .jpeg, .gif, .webP, .heic, .tiff]; p.message = L("picture.pick")
