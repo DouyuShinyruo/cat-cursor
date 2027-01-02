@@ -93,7 +93,7 @@ The settings come in two designs, red yarn and golden cat parts. Switch between 
 | `Play.swift` | The two designs of the settings, and the Mac menu |
 | `Lang.swift` | Languages, with one file each in `Languages/` |
 
-The Windows version is in `windows/` (C#, no extra packages). `dotnet build windows` makes it on a Windows PC, and GitHub builds and tests every change.
+The Windows version is in `windows/` (C#, no extra packages). `dotnet build windows` makes it on a Windows PC, and GitHub builds and tests every change. Pushing a tag such as `v1.4.3-cheese` builds the same app on GitHub, runs the logic checks and publishes `Cat-Cursor-Windows-Cheese.zip` (the app plus `packaging/windows/README.txt`) as a release; the "Windows release" workflow can also be run by hand to get that zip without publishing anything.
 
 On a Mac, your own styles are saved in `~/Library/Application Support/Cat Cursor/styles.json`. `CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest` runs the checks without moving your pointer. `promo/` draws the video and pictures, and `promo/sound.py` makes every sound and the music.
 

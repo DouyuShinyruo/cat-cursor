@@ -1,0 +1,55 @@
+name: Windows release
+# A tag like v1.4.3-cheese builds the app, runs the logic checks and publishes the zip as a release.
+# Run it by hand to get the same zip as an artifact, without publishing anything.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: windows, shell: pwsh } }
+    env: { CATCURSOR_DIR: '${{ github.workspace }}\settings' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          # The tag is the version: v1.4.3-cheese makes FileVersion 1.4.3.0 and ProductVersion 1.4.3-cheese.
+          $extra = @(); if ("${{ github.ref }}" -like 'refs/tags/*') { $v = "${{ github.ref_name }}".TrimStart('v'); $extra = @("-p:Version=$v") }
+          dotnet build -c Release -o out -nologo -v q @extra
+          if ($LASTEXITCODE) { exit 1 }
+          if (!(Test-Path cat.ico)) {
+            $p = Start-Process "out/Cat Cursor.exe" -ArgumentList '--icon', 'cat.ico' -Wait -PassThru
+            if ($p.ExitCode) { Get-Content "$env:TEMP/catcursor-error.txt"; exit 1 }
+            dotnet build -c Release -o out -nologo -v q @extra
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          (Get-Item "out/Cat Cursor.exe").VersionInfo | Select-Object FileVersion, ProductVersion
+          Get-ChildItem out | Format-Table Name, Length
+      - name: Logic checks
+        run: |
+          $p = Start-Process "out/Cat Cursor.exe" -ArgumentList '--logictest', "`"$env:CATCURSOR_DIR\logic.txt`"" -Wait -PassThru
+          Get-Content "$env:CATCURSOR_DIR\logic.txt" | Where-Object { $_ -notmatch '^PASS' }
+          if ($p.ExitCode) { "logictest returned $($p.ExitCode)"; exit 1 }
+      - name: Zip
+        run: |
+          New-Item -ItemType Directory -Force staging | Out-Null
+          Copy-Item "out/Cat Cursor.exe" staging; Copy-Item ../packaging/windows/README.txt staging
+          Compress-Archive -Path staging/* -DestinationPath ../Cat-Cursor-Windows-Cheese.zip
+          "zip: {0:N0} bytes" -f (Get-Item ../Cat-Cursor-Windows-Cheese.zip).Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cat-Cursor-Windows-Cheese
+          path: Cat-Cursor-Windows-Cheese.zip
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $notes = gh api -X POST "repos/$env:GITHUB_REPOSITORY/releases/generate-notes" -f tag_name=$tag --jq .body
+          $body = "Windows build. Extract the zip and run `"Cat Cursor.exe`"; the README inside explains the rest.`n`n" + $notes
+          Set-Content -Path ../notes.md -Value $body -Encoding utf8
+          gh release create $tag ../Cat-Cursor-Windows-Cheese.zip --title $tag --verify-tag --notes-file ../notes.md --latest
