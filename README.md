@@ -6,7 +6,7 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 **[Download for Mac](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor.zip)** · macOS 14 or later, Apple Silicon and Intel
 
-**[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
+**[Download for Windows](https://github.com/DouyuShinyruo/cat-cursor/releases/latest/download/Cat-Cursor-Windows-Cheese.zip)** · Windows 10 or 11, new and a little less tested
 
 [Watch the video](https://github.com/brocketdesign/cat-cursor/releases/latest/download/cat-cursor-square.mp4)
 
@@ -22,6 +22,14 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 2. Open **Cat Cursor.exe**. Windows shows a blue warning, because the app isn't signed (that needs a paid certificate). Click **More info > Run anyway**.
 
 There is nothing else to install. The cat's icon sits next to the clock, and Control-Alt-Shift-C turns it on or off. To remove the app, quit it from that icon and delete the file.
+
+## This fork
+
+[Releases of this fork](https://github.com/DouyuShinyruo/cat-cursor/releases) carry a Windows build with a few additions:
+
+- **Cheese (起司)**, a silver tabby with a white blaze, muzzle, chest and paws, is the cat a new installation starts with. Its **Tabby and white** pattern is in the style editor too.
+- **Full-screen games.** On Windows the cat gets out of the way of a full-screen game, a borderless one included, and keeps quiet — no clicks, scrolls or purrs — until you come back. It is the **Hide in full-screen games** switch in the **Cursor** tab, on by default. A maximised browser is not taken for a game.
+- Fixed on Windows 11: the black box that could appear behind the cat, and the slow auto-hidden taskbar when the cat stood at the screen edge.
 
 ## Turning it off
 
