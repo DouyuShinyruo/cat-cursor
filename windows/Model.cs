@@ -88,9 +88,11 @@ sealed class Model
     }
 
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    // A test gets a key of its own, like its own settings: the real one decides whether the cat comes back after a restart.
+    static readonly string LoginKey = Environment.GetEnvironmentVariable("CATCURSOR_DIR") == null ? Run : @"Software\Cat Cursor tests\Run";
     public bool AtLogin
     {
-        get { using (var k = Registry.CurrentUser.OpenSubKey(Run)) return k?.GetValue("Cat Cursor") is string s && s.IndexOf(Program.Exe, StringComparison.OrdinalIgnoreCase) >= 0; }
-        set { using (var k = Registry.CurrentUser.CreateSubKey(Run)) if (value) k.SetValue("Cat Cursor", "\"" + Program.Exe + "\" --background"); else k.DeleteValue("Cat Cursor", false); }
+        get { using (var k = Registry.CurrentUser.OpenSubKey(LoginKey)) return k?.GetValue("Cat Cursor") is string s && s.IndexOf(Program.Exe, StringComparison.OrdinalIgnoreCase) >= 0; }
+        set { using (var k = Registry.CurrentUser.CreateSubKey(LoginKey)) if (value) k.SetValue("Cat Cursor", "\"" + Program.Exe + "\" --background"); else k.DeleteValue("Cat Cursor", false); }
     }
 }
