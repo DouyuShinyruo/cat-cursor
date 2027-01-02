@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 
 static class Native
 {
@@ -64,6 +65,15 @@ static class Native
     [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(IntPtr m, int type, out uint x, out uint y);
     [DllImport("dwmapi.dll")] public static extern int DwmFlush();
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder name, int max);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] public static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int value, int size);
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentProcessId();
     [DllImport("shell32.dll")] public static extern UIntPtr SHAppBarMessage(uint msg, ref APPBARDATA d);
     [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
 
@@ -72,6 +82,25 @@ static class Native
 
 /// How much of the mouse Windows lets us hear right now.
 enum Hearing { all, administrator, elsewhere }     // elsewhere: the permission, lock or sign-in screen
+/// A full-screen game or other full-screen app in the foreground, including borderless full-screen windows.
+static class Fullscreen
+{
+    static readonly string[] Shell = { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "ApplicationManager_DesktopShellWindow", "SHELLDLL_DefView" };
+    public static bool Game()
+    {
+        IntPtr h = Native.GetForegroundWindow(); if (h == IntPtr.Zero) return false;
+        Native.GetWindowThreadProcessId(h, out uint pid); if (pid == Native.GetCurrentProcessId()) return false;
+        if (!Native.IsWindowVisible(h) || Native.IsIconic(h)) return false;
+        if (Native.DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) return false;     // a hidden UWP app keeps a full-screen window around
+        var cls = new StringBuilder(64); Native.GetClassName(h, cls, cls.Capacity); if (Array.IndexOf(Shell, cls.ToString()) >= 0) return false;
+        if (Native.IsZoomed(h) && (Native.GetWindowLong(h, -16) & 0x00C00000) == 0x00C00000) return false;     // a maximised window with a title bar, not a full-screen game
+        if (!Native.GetWindowRect(h, out var r)) return false;
+        var m = new Native.MONITORINFO { size = Marshal.SizeOf(typeof(Native.MONITORINFO)) };
+        if (!Native.GetMonitorInfo(Native.MonitorFromWindow(h, 2), ref m)) return false;
+        return r.l <= m.all.l + 1 && r.t <= m.all.t + 1 && r.r >= m.all.r - 1 && r.b >= m.all.b - 1;       // covers its whole monitor, taskbar included
+    }
+}
+
 static class Reach
 {
     static readonly bool weAreAdministrator = Administrator(Native.GetCurrentProcess()); static uint lastPid; static bool lastAnswer;

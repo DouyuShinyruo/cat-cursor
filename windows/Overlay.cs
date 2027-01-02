@@ -97,7 +97,7 @@ sealed class Overlay
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y); win.Show(true);
-            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = ""; int autoHideEdge = -1;
+            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, wasAway = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = ""; int autoHideEdge = -1; IntPtr front = IntPtr.Zero;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
@@ -108,6 +108,7 @@ sealed class Overlay
                 if (Native.GetCursorPos(out var spot)) at = spot;       // refused on the permission screen: stay where we were
                 var ci = new Native.CURSORINFO { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.CURSORINFO)) }; bool known = Native.GetCursorInfo(ref ci);
 
+                var frontNow = Native.GetForegroundWindow(); if (frontNow != front) { front = frontNow; slow = 1; }     // another window came to the front: look again at once, not in 0.2 s
                 if (slow > 0.2)     // things that only need checking a few times a second
                 {
                     slow = 0; swapped = Native.GetSystemMetrics(23) != 0;
@@ -127,8 +128,10 @@ sealed class Overlay
                     }
                     var gt = new Native.GUITHREAD { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.GUITHREAD)) };
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
-                    away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
+                    // A full-screen game, borderless windows included. QUNS_BUSY (2) is left out on purpose: Windows answers that for a maximised browser as well.
+                    away = model.set.hideFullscreen && script == null && (Native.SHQueryUserNotificationState(out int q) == 0 && q == 3 || Fullscreen.Game());
                     var hears = script == null ? hearing() : Hearing.all; deaf = hears != Hearing.all; away |= hears == Hearing.elsewhere;
+                    if (away) yarn.Remove();
                     if (!away && !deaf) win.Raise();     // the taskbar comes forward whenever it is used; elevated windows are left alone
                 }
                 // Something was typed if Windows saw input and the mouse did nothing. No key is ever read.
@@ -146,7 +149,7 @@ sealed class Overlay
 
                 double k = model.set.size / 100; follower.size = k; follower.allowSleep = model.set.naps; follower.toy = Toys.Read(model.set.toy);
                 var was = follower.pos; follower.step(dt, m);
-                if (script == null && follower.cue is Act cue) model.Sound(cue);
+                if (script == null && !away && follower.cue is Act cue) model.Sound(cue);     // hidden for a full-screen game: quiet too, clicks and scrolls included
                 if (follower.idle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
 
                 // The arrow becomes the dot. Asked again now and then, because Windows reloads its pointers when the theme changes.
@@ -155,6 +158,7 @@ sealed class Overlay
                 if (raise > 2) raise = 0;
 
                 fade += ((typing || away ? 0 : 1) - fade) * (1 - Math.Exp(-10 * dt));
+                if (away && !wasAway) fade = 0; wasAway = away;     // gone at once: no half-second ghost over a game
                 if (autoHideEdge >= 0 && NearEdge(at, autoHideEdge, 8)) fade = 0;     // at once: the taskbar needs that strip to itself
                 double z = S * k * follower.shrink, x0 = follower.pos.x * S - Rig.OriginX * z, y0 = -follower.pos.y * S + Rig.OriginY * z;
                 int left = (int)Math.Floor(x0), bottom = (int)Math.Ceiling(y0), w = (int)Math.Ceiling(Rig.CanvasW * z) + 1, h = (int)Math.Ceiling(Rig.CanvasH * z) + 1;
